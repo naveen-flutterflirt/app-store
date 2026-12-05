@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { API_URL, STORE_URL, CONSOLE_URL, DEV_URL, ADMIN_URL } from './config';
+import { StoreHeader } from './components/StoreHeader';
 
 interface StoreApp {
   id: string;
@@ -133,97 +134,7 @@ export default function StoreHomePage() {
         }
       `}</style>
 
-      {/* Light Theme Navbar */}
-      <header style={{
-        backgroundColor: '#ffffff',
-        borderBottom: '1px solid #e2e8f0',
-        padding: '0 1.5rem',
-        height: '56px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        position: 'sticky',
-        top: 0,
-        zIndex: 100
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <a href={STORE_URL} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', textDecoration: 'none' }}>
-            <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>BizBox</span>
-            <span style={{
-              fontSize: '0.65rem',
-              fontWeight: 700,
-              color: '#ec4899',
-              backgroundColor: '#fdf2f8',
-              border: '1px solid #fbcfe8',
-              padding: '1px 6px',
-              borderRadius: '4px'
-            }}>Apps</span>
-          </a>
-
-          {/* Desktop Nav: Clean public view for Business Owners */}
-          <nav className="nav-links-desktop">
-            <a href={STORE_URL} style={{ padding: '0.35rem 0.65rem', borderRadius: '6px', backgroundColor: '#f1f5f9', color: '#0f172a', fontWeight: 600, fontSize: '0.8rem', textDecoration: 'none' }}>Store</a>
-            <a href={`${CONSOLE_URL}/apps`} style={{ padding: '0.35rem 0.65rem', borderRadius: '6px', color: '#64748b', fontSize: '0.8rem', textDecoration: 'none' }}>My Apps</a>
-          </nav>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <a
-            href={`${CONSOLE_URL}/login`}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.6rem',
-              padding: '0.3rem 0.65rem',
-              backgroundColor: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              textDecoration: 'none'
-            }}
-          >
-            <div style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: '#0ea5e9', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.68rem', fontWeight: 700 }}>B</div>
-            <div style={{ textAlign: 'left', lineHeight: 1.1 }}>
-              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0f172a' }}>Brew Street Cafe</div>
-              <div style={{ fontSize: '0.62rem', color: '#64748b' }}>Console Sign In →</div>
-            </div>
-          </a>
-
-          {/* Mobile Menu Toggle Button */}
-          <button
-            className="nav-mobile-toggle"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            style={{
-              padding: '0.35rem 0.6rem',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              backgroundColor: '#ffffff',
-              fontSize: '0.8rem',
-              color: '#0f172a',
-              cursor: 'pointer',
-              fontWeight: 700
-            }}
-          >
-            {mobileMenuOpen ? '✕' : '☰'}
-          </button>
-        </div>
-      </header>
-
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div style={{
-          backgroundColor: '#ffffff',
-          borderBottom: '2px solid #e2e8f0',
-          padding: '1rem 1.5rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.5rem',
-          zIndex: 99
-        }}>
-          <a href={STORE_URL} style={{ padding: '0.5rem', color: '#0f172a', fontWeight: 700, textDecoration: 'none', borderBottom: '1px solid #f1f5f9' }}>Storefront Home</a>
-          <a href={`${CONSOLE_URL}/apps`} style={{ padding: '0.5rem', color: '#475569', textDecoration: 'none', borderBottom: '1px solid #f1f5f9' }}>Merchant Console (My Apps)</a>
-          <a href={`${CONSOLE_URL}/login`} style={{ padding: '0.5rem', color: '#0284c7', fontWeight: 600, textDecoration: 'none' }}>Console Sign In →</a>
-        </div>
-      )}
+      <StoreHeader activeTab="store" />
 
       {/* Main Container */}
       <main className="main-padding" style={{ maxWidth: '1200px', margin: '0 auto' }}>

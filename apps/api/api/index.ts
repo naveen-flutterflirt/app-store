@@ -7,9 +7,10 @@ import { reviewService } from '../src/modules/review/review.service';
 import { developerSignupService } from './developer-signup.service';
 import { adminDevelopersService } from './admin-developers.service';
 import { resolveDeveloperId } from './auth-resolver';
-import { signJwt } from './jwt.helper';
+import { signJwt, verifyJwt } from './jwt.helper';
 import { payoutsService } from './payouts.service';
 import { adminPayoutsService } from './admin-payouts.service';
+import { ownerStoreService } from './owner-store.service';
 import { API_DEPLOY_VERSION } from './version';
 
 
@@ -350,7 +351,8 @@ export default async function handler(req: http.IncomingMessage, res: http.Serve
 
     // GET /v1/installations or /v1/apps/installed
     if ((pathname === '/v1/installations' || pathname === '/installations' || pathname === '/v1/apps/installed') && req.method === 'GET') {
-      const tenantId = searchParams.get('tenantId') || '00000000-0000-0000-0000-000000000001';
+      const authPayload = verifyJwt((req.headers['authorization'] as string) || '');
+      const tenantId = searchParams.get('tenantId') || authPayload?.tenant_id || '00000000-0000-0000-0000-000000000001';
       const installs = await query(`
         SELECT i.*, a.name as app_name, a.package_id, a.slug, a.runtime, a.category, a.icon_url, 
                p.name as plan_name, p.price_month, p.unit as price_unit,
@@ -586,6 +588,108 @@ export default async function handler(req: http.IncomingMessage, res: http.Serve
         return sendJson(res, 201, result);
       } catch (err: any) {
         return sendJson(res, 400, { code: 'REGISTRATION_ERROR', message: err.message });
+      }
+    }
+
+    // POST /v1/auth/owner-signup (Register new business owner + tenant + edge box)
+    if ((pathname === '/v1/auth/owner-signup' || pathname === '/auth/owner-signup') && req.method === 'POST') {
+      try {
+        const body = await parseJsonBody(req);
+        const result = await ownerStoreService.signupOwner(body);
+        return sendJson(res, 201, result);
+      } catch (err: any) {
+        return sendJson(res, err.statusCode || 400, { code: 'OWNER_SIGNUP_ERROR', message: err.message });
+      }
+    }
+
+    // GET /v1/owner/profile (Owner profile, business info, installed apps & Razorpay transactions)
+    if ((pathname === '/v1/owner/profile' || pathname === '/owner/profile') && req.method === 'GET') {
+      try {
+        const authPayload = verifyJwt((req.headers['authorization'] as string) || '');
+        const tenantId = searchParams.get('tenantId') || authPayload?.tenant_id;
+        if (!tenantId) {
+          return sendJson(res, 401, { code: 'UNAUTHORIZED', message: 'Authentication required' });
+        }
+        const profile = await ownerStoreService.getOwnerProfile(tenantId, authPayload?.sub);
+        return sendJson(res, 200, profile);
+      } catch (err: any) {
+        return sendJson(res, err.statusCode || 400, { code: 'OWNER_PROFILE_ERROR', message: err.message });
+      }
+    }
+
+    // PATCH or PUT /v1/owner/profile (Update owner & business info)
+    if ((pathname === '/v1/owner/profile' || pathname === '/owner/profile') && (req.method === 'PATCH' || req.method === 'PUT')) {
+      try {
+        const authPayload = verifyJwt((req.headers['authorization'] as string) || '');
+        const body = await parseJsonBody(req);
+        const tenantId = body.tenantId || authPayload?.tenant_id;
+        if (!tenantId) {
+          return sendJson(res, 401, { code: 'UNAUTHORIZED', message: 'Authentication required' });
+        }
+        const updated = await ownerStoreService.updateOwnerProfile(tenantId, authPayload?.sub, body);
+        return sendJson(res, 200, updated);
+      } catch (err: any) {
+        return sendJson(res, err.statusCode || 400, { code: 'OWNER_PROFILE_UPDATE_ERROR', message: err.message });
+      }
+    }
+
+    // POST /v1/owner/device/sync (Update edge node last_seen_at & return live telemetry)
+    if (pathname === '/v1/owner/device/sync' && req.method === 'POST') {
+      try {
+        const authPayload = verifyJwt((req.headers['authorization'] as string) || '');
+        const body = await parseJsonBody(req);
+        const tenantId = body.tenantId || authPayload?.tenant_id;
+        if (!tenantId) {
+          return sendJson(res, 401, { code: 'UNAUTHORIZED', message: 'Authentication required' });
+        }
+        const synced = await ownerStoreService.syncEdgeDevice(tenantId, body.deviceId);
+        return sendJson(res, 200, synced);
+      } catch (err: any) {
+        return sendJson(res, err.statusCode || 400, { code: 'DEVICE_SYNC_ERROR', message: err.message });
+      }
+    }
+
+    // POST /v1/store/checkout/create-order (Create Razorpay order for app purchase)
+    if (pathname === '/v1/store/checkout/create-order' && req.method === 'POST') {
+      try {
+        const authPayload = verifyJwt((req.headers['authorization'] as string) || '');
+        const body = await parseJsonBody(req);
+        const tenantId = body.tenantId || authPayload?.tenant_id;
+        if (!tenantId) {
+          return sendJson(res, 401, { code: 'UNAUTHORIZED', message: 'Please sign in as a business owner first' });
+        }
+        const order = await ownerStoreService.createCheckoutOrder({
+          tenantId,
+          appId: body.appId,
+          planId: body.planId,
+        });
+        return sendJson(res, 200, order);
+      } catch (err: any) {
+        return sendJson(res, err.statusCode || 400, { code: 'CHECKOUT_ORDER_ERROR', message: err.message });
+      }
+    }
+
+    // POST /v1/store/checkout/verify-and-install (Verify Razorpay payment & add app to owner's account)
+    if (pathname === '/v1/store/checkout/verify-and-install' && req.method === 'POST') {
+      try {
+        const authPayload = verifyJwt((req.headers['authorization'] as string) || '');
+        const body = await parseJsonBody(req);
+        const tenantId = body.tenantId || authPayload?.tenant_id;
+        if (!tenantId) {
+          return sendJson(res, 401, { code: 'UNAUTHORIZED', message: 'Please sign in as a business owner first' });
+        }
+        const result = await ownerStoreService.verifyAndInstallApp({
+          tenantId,
+          appId: body.appId,
+          planId: body.planId,
+          userId: authPayload?.sub,
+          razorpayPaymentId: body.razorpayPaymentId,
+          razorpayOrderId: body.razorpayOrderId,
+          razorpaySignature: body.razorpaySignature,
+        });
+        return sendJson(res, 201, result);
+      } catch (err: any) {
+        return sendJson(res, err.statusCode || 400, { code: 'CHECKOUT_VERIFY_ERROR', message: err.message });
       }
     }
 

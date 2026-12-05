@@ -1,4 +1,4 @@
-import { query } from '../../db';
+import { query } from '../src/db';
 import * as https from 'https';
 
 function razorpayHttpsPost(path: string, body: any, auth: string): Promise<any> {

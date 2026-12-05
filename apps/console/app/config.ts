@@ -6,6 +6,16 @@ export const STORE_URL = (
   process.env.NEXT_PUBLIC_STORE_URL || 'https://app-store-taupe-two.vercel.app'
 ).replace(/\/$/, '');
 
+export function getStoreUrl(): string {
+  if (process.env.NEXT_PUBLIC_STORE_URL) {
+    return process.env.NEXT_PUBLIC_STORE_URL.replace(/\/$/, '');
+  }
+  if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+    return `http://${window.location.hostname}:3001`;
+  }
+  return STORE_URL;
+}
+
 export const CONSOLE_URL = (
   process.env.NEXT_PUBLIC_CONSOLE_URL || 'https://app-store-742z.vercel.app'
 ).replace(/\/$/, '');

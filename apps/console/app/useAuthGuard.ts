@@ -10,6 +10,35 @@ export function useAuthGuard(requiredRole: 'admin' | 'developer' | 'owner') {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    const params = new URLSearchParams(window.location.search);
+    const urlToken = params.get('token');
+    if (urlToken) {
+      try {
+        const parts = urlToken.split('.');
+        if (parts.length === 3) {
+          const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+          localStorage.setItem('bizbox_token', urlToken);
+          localStorage.setItem('bizbox_user', JSON.stringify({
+            id: payload.sub,
+            email: payload.email,
+            name: payload.name,
+            role: payload.role,
+          }));
+          if (payload.tenant_id) {
+            localStorage.setItem('bizbox_tenant', JSON.stringify({
+              id: payload.tenant_id,
+              name: payload.company_name || 'My Business',
+              businessType: 'retail',
+            }));
+          }
+          window.history.replaceState({}, '', window.location.pathname);
+          setAuthorized(true);
+          setChecking(false);
+          return;
+        }
+      } catch {}
+    }
+
     const token = localStorage.getItem('bizbox_token');
     const userStr = localStorage.getItem('bizbox_user');
 
