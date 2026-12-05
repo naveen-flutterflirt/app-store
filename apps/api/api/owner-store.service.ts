@@ -78,12 +78,22 @@ export class OwnerStoreService {
     const tenant = tenantRes[0];
 
     const serial = `BBX-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-    const deviceRes = await query(
-      `INSERT INTO pos.devices (tenant_id, name, type, serial_number, is_online)
-       VALUES ($1, $2, 'edge', $3, true) RETURNING *`,
-      [tenant.id, `${cleanBiz} Edge Box`, serial]
-    );
-    const device = deviceRes[0];
+    let device: any = null;
+    try {
+      const deviceRes = await query(
+        `INSERT INTO pos.devices (tenant_id, name, device_type, serial_number, is_online)
+         VALUES ($1, $2, 'pi5_box', $3, true) RETURNING *`,
+        [tenant.id, `${cleanBiz} Edge Box`, serial]
+      );
+      device = deviceRes[0];
+    } catch {
+      const deviceRes = await query(
+        `INSERT INTO pos.devices (tenant_id, name, type, serial_number, is_online)
+         VALUES ($1, $2, 'edge', $3, true) RETURNING *`,
+        [tenant.id, `${cleanBiz} Edge Box`, serial]
+      );
+      device = deviceRes[0];
+    }
 
     const salt = 'bizbox_salt_2026';
     const passwordHash = crypto.createHash('sha256').update(password + salt).digest('hex');
@@ -195,6 +205,7 @@ export class OwnerStoreService {
 
     const enrichedDevices = devices.map((d: any) => ({
       ...d,
+      type: d.device_type || d.type || 'pi5_box',
       hw_model: d.hw_model || 'Raspberry Pi 5',
       platform_version: d.platform_version || '1.4.2',
       cpu_pct: Math.min(92, 12 + activeCount * 7),
